@@ -146,7 +146,7 @@ jobs:
       channel: blueprints
       artifact: charts-dist-blueprints
     secrets:
-      PUBLISH_TOKEN: ${{ secrets.CHARTS_PUBLISH_TOKEN || secrets.RELEASE_FEED_TOKEN }}
+      PUBLISH_TOKEN: ${{ secrets.PACKAGES_TOKEN || secrets.RELEASE_FEED_TOKEN }}
 
   publish-operators:
     needs: package-and-push
@@ -159,4 +159,4 @@ jobs:
       channel: operators
       artifact: charts-dist-operators
     secrets:
-      PUBLISH_TOKEN: ${{ secrets.CHARTS_PUBLISH_TOKEN || secrets.RELEASE_FEED_TOKEN }}
+      PUBLISH_TOKEN: ${{ secrets.PACKAGES_TOKEN || secrets.RELEASE_FEED_TOKEN }}
