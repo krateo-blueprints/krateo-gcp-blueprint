@@ -15,6 +15,17 @@ jobs:
       contents: read
     uses: krateo-blueprints/charts/.github/workflows/pinned-uses.yaml@70095ab05f1c5dc6c8dd39d0b1fdbbc7382a841c # 1.4.3
 
+  # Retraction list (installer's CI reads retracted-versions.yaml from the repo root and refuses a pin on a
+  # listed version). The validator discovers the published charts itself, so no chart name is hardcoded.
+  retracted-versions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validator self-test
+        run: python3 .github/scripts/check_retracted_versions.py --self-test
+      - name: Validate retracted-versions.yaml
+        run: python3 .github/scripts/check_retracted_versions.py
+
   render:
     runs-on: ubuntu-latest
     steps:
