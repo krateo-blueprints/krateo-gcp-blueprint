@@ -1,0 +1,27 @@
+# Published versions that must not be pinned.
+#
+# A tag cannot be withdrawn: it stays in the registry and looks like any other release. This list is
+# how a release is marked bad where a pinning session will see it. installer's CI reads it (from this
+# repo's root) and refuses a pin on a listed version, so nothing depends on anyone having been told.
+#
+# The list is EMPTY on purpose: krateo-gcp-blueprint has retracted nothing. An empty list is a statement
+# ("nothing here is bad"); an absent file would be no information, and the gate could not tell the
+# two apart.
+#
+# An entry is a claim this repo makes about its OWN release, so its reason must say what was measured
+# and what was inferred. A version that is merely SUPERSEDED by a better one (no worse than what it
+# replaces) does not belong here: listing it would claim it is worse than its neighbours.
+#
+# A RETRACTION WITHDRAWS THE VERSION, NOT THE CHANGE. Example: `1.0.1` retracted with `use: 1.0.0`
+# is syntactically perfect and passes the validator, yet if the behaviour it was retracted for is live in
+# `1.1.0` through `1.8.4`, the remedy points backward into a version the fleet has already left. Before
+# writing `use:`, check which LATER versions still carry the change, and retract those too (or point
+# `use:` forward). No linter can catch this; the author must.
+#
+# An entry has `version:` OR a non-empty `versions:` list (never both), `charts:`, `use:` and
+# `reason:`. `charts` names only charts THIS repo publishes: krateo-gcp-blueprint (every first-class Chart.yaml
+# under blueprints/ and operator/, which is what the shared release-oci workflow publishes; a chart
+# vendored under another chart's charts/ directory is not first-class; the chart name is the `name:` in
+# its Chart.yaml; .github/scripts/check_retracted_versions.py, run by the lint workflow, enforces it).
+# `use` is the version to pin instead; it must not be the retracted version itself.
+retracted: []
