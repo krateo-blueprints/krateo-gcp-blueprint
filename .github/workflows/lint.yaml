@@ -26,6 +26,17 @@ jobs:
       - name: Validate retracted-versions.yaml
         run: python3 .github/scripts/check_retracted_versions.py
 
+  # Chart naming rule (installer expands it to declare this repo's retraction sources; a chart that breaks it
+  # hard-fails unrelated PRs in installer). Reads `name:` from every Chart.yaml; an uncovered path FAILS.
+  chart-names:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Chart-name check self-test
+        run: python3 -I .github/scripts/check_chart_names.py --self-test
+      - name: Check chart names
+        run: python3 -I .github/scripts/check_chart_names.py
+
   render:
     runs-on: ubuntu-latest
     steps:
