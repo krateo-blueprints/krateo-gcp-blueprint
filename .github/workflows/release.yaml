@@ -1,0 +1,70 @@
+name: release
+
+# Packages every chart in this repo, pushes each to GHCR as an OCI Helm artifact and indexes it for the
+# Marketplace, on every semver tag. The work is the organisation's shared release-oci.yaml
+# (krateo-blueprints/charts REPOSITORY.md R5); this file supplies only the triggers and the two inputs that
+# differ per repository.
+#
+# Pushing tag "0.1.0" publishes:
+#   oci://ghcr.io/krateo-blueprints/charts/gcp-<service>-<resource>:0.1.0   (blueprints/, channel blueprints)
+#   oci://ghcr.io/krateo-blueprints/charts/krateo-gcp-configconnector:0.1.0   (operator/, channel operators)
+#
+# TWO CALLS, NOT ONE, AND THE ORDER IS THE POINT. release-oci discovers charts with a plain alphabetical sort,
+# so a single call over the whole repository would push blueprints/ before operator/, i.e. the operator LAST.
+# The operator is the part an install cannot proceed without, and the previous release workflow recorded two
+# runs that died before reaching it when it was published last. The second call `needs` the first, so the
+# blueprints are never pushed if the operator was not. This ordering is justified by the cost of being wrong, not
+# by a measured limit: the GHCR artifact ceiling this guards against was never established as a count.
+#
+# THE TRIGGER AND dry_run. A tag push is the real release; `dry_run` is then false and the charts are published.
+# A manual run (workflow_dispatch) is a rehearsal unless it says otherwise: its `dry_run` input defaults to true.
+# The expression is the estate's recipe; on a tag push it yields the string "false", so a release can never
+# silently rehearse. Do not leave dry_run at release-oci's own default ("auto"), which would also publish on a
+# tag push, but would depend on the caller never gaining another trigger.
+on:
+  push:
+    tags: ["[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      chart_version:
+        description: "Version to stamp (e.g. 0.1.6). No tag is created."
+        required: true
+      dry_run:
+        description: "Run every check and build every package: no GHCR push, no index publish."
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  # operator/ FIRST (see the header).
+  operators:
+    permissions:
+      contents: read
+      packages: write
+    uses: krateo-platformops/.github/.github/workflows/release-oci.yaml@97f3532705f387c8c7700e5838fb19db0a95ba93 # 3.7.0
+    with:
+      chart_version: ${{ github.event_name == 'workflow_dispatch' && inputs.chart_version || github.ref_name }}
+      oci_repo: oci://ghcr.io/krateo-blueprints/charts
+      chart_root: operator
+      index_channel: operators
+      dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+    secrets:
+      charts_publish_token: ${{ secrets.PACKAGES_TOKEN }}
+
+  blueprints:
+    needs: operators
+    permissions:
+      contents: read
+      packages: write
+    uses: krateo-platformops/.github/.github/workflows/release-oci.yaml@97f3532705f387c8c7700e5838fb19db0a95ba93 # 3.7.0
+    with:
+      chart_version: ${{ github.event_name == 'workflow_dispatch' && inputs.chart_version || github.ref_name }}
+      oci_repo: oci://ghcr.io/krateo-blueprints/charts
+      chart_root: blueprints
+      index_channel: blueprints
+      dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+    secrets:
+      charts_publish_token: ${{ secrets.PACKAGES_TOKEN }}
