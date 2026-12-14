@@ -60,8 +60,8 @@ default on purpose.
 | `labels` | none | Extra Google Cloud labels; cannot replace the blueprint's own |
 
 The conditional rules (`externalIp` needs ranges, `sshKeys` needs keys, `existing` needs names) are in
-the schema as `if/then`, and again as `fail` checks in the template. The second is deliberate: a CRD
-generator may drop `if/then` (the installer's does), and the template is then the only enforcement. The
+the schema as `if/then`, and again as `fail` checks in the template. The second is deliberate: whether `if/then`
+survives into the generated Composition CRD is unverified, and if it does not, the template is the only enforcement. The
 schema's own cases are tested by `test/static_test.py`. A Composition name that is not a valid Google
 Cloud name (lowercase letters, digits, hyphens, starts with a letter, at most 50 characters) is refused
 by the template.
