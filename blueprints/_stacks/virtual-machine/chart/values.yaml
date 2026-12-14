@@ -2,8 +2,8 @@
 #
 # core-provider builds the Composition CRD from values.schema.json ONLY. This file is not the
 # Composition's defaults: it is a schema-valid example so `helm template` renders a complete
-# machine. Required keys (projectId, region, zone, firewall.sshSourceRanges) have no default in the
-# schema, so the values here are placeholders that name nothing real.
+# machine. Required keys (projectId, region, zone) have no default in the schema, so the values here
+# are placeholders that name nothing real.
 projectId: example-project-123
 region: europe-west1
 zone: europe-west1-b
@@ -17,11 +17,9 @@ bootDisk:
 network:
   mode: create
   subnetCidr: "10.10.0.0/24"
-firewall:
-  sshSourceRanges:
-    - "35.235.240.0/20"
+  cloudNat: false
 access:
-  method: oslogin
-externalIp: false
+  mode: iap
+  login: oslogin
 shieldedVm: true
 labels: {}

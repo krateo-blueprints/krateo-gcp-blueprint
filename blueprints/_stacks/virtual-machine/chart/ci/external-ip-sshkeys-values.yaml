@@ -7,9 +7,9 @@ network:
 firewall:
   sshSourceRanges: ["198.51.100.7/32"]
 access:
-  method: sshKeys
+  mode: externalIp
+  login: sshKeys
   sshKeys:
     - user: builder
       publicKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExample builder@example"
-externalIp: true
 shieldedVm: false

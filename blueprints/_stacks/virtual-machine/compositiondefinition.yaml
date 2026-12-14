@@ -5,7 +5,7 @@ metadata:
   namespace: gcp-virtual-machine-system
 spec:
   chart:
-    # OCI artifact published by .github/workflows/release-tag.yaml.
+    # OCI artifact published by .github/workflows/release.yaml.
     url: oci://ghcr.io/krateo-blueprints/charts/gcp-virtual-machine-stack
     version: CHART_VERSION
     # If the GHCR package is private, provide pull credentials:
@@ -15,3 +15,41 @@ spec:
     #     key: token
     #     name: ghcr-credentials
     #     namespace: gcp-virtual-machine-system
+
+  # Outputs. The RESTAction beside this file (restaction.yaml, same namespace) reads the Config Connector
+  # objects of each composition; core-provider resolves it on every reconcile under the composition
+  # controller's own identity and exposes the result as `.api`. It also generates the read RBAC from the
+  # RESTAction's read-set (apiRefRBAC, on by default). The entries below project it onto the composition's
+  # status. `.self`/`.spec` are the composition.
+  apiRef:
+    name: gcp-virtual-machine-stack-status
+    namespace: gcp-virtual-machine-system
+  statusDataTemplate:
+    # The reserved internal address: a ComputeInstance has no IP in its status, a ComputeAddress does.
+    - forPath: internalIP
+      type: string
+      expression: |-
+        ${ (.self.metadata.name + "-internal-ip") as $n
+           | [.api.addresses.items[]? | select(.metadata.name == $n) | .status.observedState.address // empty][0] // "" }
+    # Empty unless access.mode is externalIp.
+    - forPath: externalIP
+      type: string
+      expression: |-
+        ${ (.self.metadata.name + "-ip") as $n
+           | [.api.addresses.items[]? | select(.metadata.name == $n) | .status.observedState.address // empty][0] // "" }
+    - forPath: instanceState
+      type: string
+      expression: |-
+        ${ (.self.metadata.name) as $n
+           | [.api.instances.items[]? | select(.metadata.name == $n) | .status.currentStatus // empty][0] // "" }
+    # How to log in, from the inputs alone.
+    - forPath: access
+      type: string
+      expression: |-
+        ${ (.spec.access.mode // "iap") as $m
+           | (.spec.access.login // "oslogin") as $l
+           | "gcloud compute ssh " + .self.metadata.name + " --project " + .spec.projectId + " --zone " + .spec.zone
+             + (if $m == "iap" then " --tunnel-through-iap" else "" end)
+             + "  # "
+             + (if $m == "iap" then "IAP tunnel, needs roles/iap.tunnelResourceAccessor" else "external IP, SSH allowed from the listed source ranges" end)
+             + (if $l == "oslogin" then "; OS Login, needs roles/compute.osLogin or roles/compute.osAdminLogin" else "; SSH key login, as the user of the key you listed" end) }

@@ -3,12 +3,18 @@ A working virtual machine from the install form alone. Config Connector resource
 *Ref fields; Config Connector orders creation itself (a resource waits until what it references is Ready):
 
   ComputeNetwork  <- ComputeSubnetwork (networkRef) <- ComputeInstance (networkInterface[].subnetworkRef)
+  ComputeSubnetwork <- ComputeAddress NAME-internal-ip (subnetworkRef) <- ComputeInstance (networkIpRef)
   ComputeNetwork  <- ComputeFirewall   (networkRef) -> instance, by the network tag <name>-ssh
-  ComputeAddress  <- ComputeInstance   (networkInterface[].accessConfig[].natIpRef), only when externalIp
+  ComputeAddress NAME-ip <- ComputeInstance (accessConfig[].natIpRef), only in access.mode externalIp
+  ComputeNetwork <- ComputeRouter <- ComputeRouterNAT (routerRef, subnetwork[].subnetworkRef), only with cloudNat
   Boot image: bootDisk.initializeParams.sourceImageRef.external = the image family URL
 
-network.mode=existing renders no network and no subnet: the machine and the firewall point at yours
-by name (`external`), and neither is ever deleted by this blueprint.
+The internal address is reserved so its value is readable from a Config Connector status field
+(status.observedState.address): a ComputeInstance has no IP in its status. The RESTAction beside the
+CompositionDefinition reads it and the instance, and the CompositionDefinition projects the result.
+
+network.mode=existing renders no network and no subnet: everything points at yours by name (`external`),
+and neither is ever deleted by this blueprint.
 
 `.Values` keys with a schema default are read through `default` as well: the apiserver fills a nested
 default only when its parent object exists, so a Composition that omits `network` would otherwise
@@ -24,8 +30,13 @@ render with nothing.
 {{- $img := .Values.bootImage | default dict -}}
 {{- $disk := .Values.bootDisk | default dict -}}
 {{- $acc := .Values.access | default dict -}}
-{{- $method := $acc.method | default "oslogin" -}}
-{{- $ranges := (.Values.firewall | default dict).sshSourceRanges | default list -}}
+{{- $login := $acc.login | default "oslogin" -}}
+{{- $accessMode := $acc.mode | default "iap" -}}
+{{- $externalIp := eq $accessMode "externalIp" -}}
+{{- $natOn := $net.cloudNat | default false -}}
+{{- $given := (.Values.firewall | default dict).sshSourceRanges | default list -}}
+{{- /* IAP's TCP forwarding comes from this fixed Google range; in externalIp mode only what the user lists. */ -}}
+{{- $ranges := ternary $given (concat (list "35.235.240.0/20") $given | uniq) $externalIp -}}
 {{- $shielded := hasKey .Values "shieldedVm" | ternary .Values.shieldedVm true -}}
 
 {{- /* Fail at render time, with the reason, instead of handing Config Connector something it will reject. */ -}}
@@ -35,8 +46,11 @@ render with nothing.
 {{- if not (hasPrefix (printf "%s-" $region) $zone) -}}
 {{- fail (printf "zone %q is not in region %q" $zone $region) -}}
 {{- end -}}
-{{- if eq (len $ranges) 0 -}}
-{{- fail "firewall.sshSourceRanges is required: list the ranges allowed to reach port 22 (there is no default)" -}}
+{{- if and (ne $accessMode "iap") (ne $accessMode "externalIp") -}}
+{{- fail (printf "access.mode must be iap or externalIp, got %q" $accessMode) -}}
+{{- end -}}
+{{- if and $externalIp (eq (len $given) 0) -}}
+{{- fail "access.mode is externalIp: firewall.sshSourceRanges is required, list the ranges allowed to reach port 22 (there is no default)" -}}
 {{- end -}}
 {{- if and (ne $mode "create") (ne $mode "existing") -}}
 {{- fail (printf "network.mode must be create or existing, got %q" $mode) -}}
@@ -44,11 +58,11 @@ render with nothing.
 {{- if and (eq $mode "existing") (or (not $net.existingNetwork) (not $net.existingSubnetwork)) -}}
 {{- fail "network.mode is existing: network.existingNetwork and network.existingSubnetwork are both required" -}}
 {{- end -}}
-{{- if and (ne $method "oslogin") (ne $method "sshKeys") -}}
-{{- fail (printf "access.method must be oslogin or sshKeys, got %q" $method) -}}
+{{- if and (ne $login "oslogin") (ne $login "sshKeys") -}}
+{{- fail (printf "access.login must be oslogin or sshKeys, got %q" $login) -}}
 {{- end -}}
-{{- if and (eq $method "sshKeys") (not $acc.sshKeys) -}}
-{{- fail "access.method is sshKeys: access.sshKeys needs at least one key" -}}
+{{- if and (eq $login "sshKeys") (not $acc.sshKeys) -}}
+{{- fail "access.login is sshKeys: access.sshKeys needs at least one key" -}}
 {{- end -}}
 
 {{- $networkName := ternary (printf "%s-net" $name) $net.existingNetwork (eq $mode "create") -}}
@@ -90,6 +104,22 @@ spec:
 ---
 {{- end }}
 apiVersion: compute.cnrm.cloud.google.com/v1beta1
+kind: ComputeAddress
+metadata:
+  name: {{ $name }}-internal-ip
+  namespace: {{ $ns }}
+  labels:
+    {{- include "gcp-virtual-machine-stack.cloudLabels" . | nindent 4 }}
+  annotations:
+    {{- include "gcp-virtual-machine-stack.annotations" . | nindent 4 }}
+spec:
+  description: {{ printf "Internal address of the Krateo composition %s" $name | quote }}
+  location: {{ $region | quote }}
+  addressType: INTERNAL
+  subnetworkRef:
+    {{- include "gcp-virtual-machine-stack.subnetRef" (dict "mode" $mode "subnet" $subnetName "project" $p "region" $region) | nindent 4 }}
+---
+apiVersion: compute.cnrm.cloud.google.com/v1beta1
 kind: ComputeFirewall
 metadata:
   name: {{ $name }}-allow-ssh
@@ -118,7 +148,7 @@ spec:
     - protocol: tcp
       ports:
         - "22"
-{{- if .Values.externalIp }}
+{{- if $externalIp }}
 ---
 apiVersion: compute.cnrm.cloud.google.com/v1beta1
 kind: ComputeAddress
@@ -164,12 +194,11 @@ spec:
         {{- include "gcp-virtual-machine-stack.cloudLabels" . | nindent 8 }}
   networkInterface:
     - subnetworkRef:
-        {{- if eq $mode "create" }}
-        name: {{ $subnetName }}
-        {{- else }}
-        external: {{ printf "projects/%s/regions/%s/subnetworks/%s" $p $region $subnetName | quote }}
-        {{- end }}
-      {{- if .Values.externalIp }}
+        {{- include "gcp-virtual-machine-stack.subnetRef" (dict "mode" $mode "subnet" $subnetName "project" $p "region" $region) | nindent 8 }}
+      networkIpRef:
+        kind: ComputeAddress
+        name: {{ $name }}-internal-ip
+      {{- if $externalIp }}
       accessConfig:
         - natIpRef:
             name: {{ $name }}-ip
@@ -182,7 +211,7 @@ spec:
     enableIntegrityMonitoring: true
   {{- end }}
   metadata:
-    {{- if eq $method "oslogin" }}
+    {{- if eq $login "oslogin" }}
     - key: enable-oslogin
       value: "TRUE"
     {{- else }}
@@ -195,23 +224,46 @@ spec:
         {{ printf "%s:%s" .user .publicKey }}
         {{- end }}
     {{- end }}
+{{- if $natOn }}
 ---
-{{- /* What a person needs to reach the machine. Values that exist only after Google Cloud answers
-(the IPs) are not templated here: a chart cannot read them, so the commands that print them are. */}}
-apiVersion: v1
-kind: ConfigMap
+apiVersion: compute.cnrm.cloud.google.com/v1beta1
+kind: ComputeRouter
 metadata:
-  name: {{ $name }}-access
+  name: {{ $name }}-router
   namespace: {{ $ns }}
   labels:
     {{- include "gcp-virtual-machine-stack.labels" . | nindent 4 }}
-data:
-  project: {{ $p | quote }}
-  zone: {{ $zone | quote }}
-  accessMethod: {{ $method | quote }}
-  {{- $iap := has "35.235.240.0/20" $ranges }}
-  sshCommand: {{ printf "gcloud compute ssh %s --project %s --zone %s%s" $name $p $zone (ternary " --tunnel-through-iap" "" $iap) | quote }}
-  internalIpCommand: {{ printf "gcloud compute instances describe %s --project %s --zone %s --format='get(networkInterfaces[0].networkIP)'" $name $p $zone | quote }}
-  {{- if .Values.externalIp }}
-  externalIpCommand: {{ printf "gcloud compute addresses describe %s-ip --project %s --region %s --format='get(address)'" $name $p $region | quote }}
-  {{- end }}
+  annotations:
+    {{- include "gcp-virtual-machine-stack.annotations" . | nindent 4 }}
+spec:
+  description: {{ printf "Router of the Krateo composition %s" $name | quote }}
+  region: {{ $region | quote }}
+  networkRef:
+    {{- if eq $mode "create" }}
+    name: {{ $networkName }}
+    {{- else }}
+    external: {{ printf "projects/%s/global/networks/%s" $p $networkName | quote }}
+    {{- end }}
+---
+apiVersion: compute.cnrm.cloud.google.com/v1beta1
+kind: ComputeRouterNAT
+metadata:
+  name: {{ $name }}-nat
+  namespace: {{ $ns }}
+  labels:
+    {{- include "gcp-virtual-machine-stack.labels" . | nindent 4 }}
+  annotations:
+    {{- include "gcp-virtual-machine-stack.annotations" . | nindent 4 }}
+spec:
+  region: {{ $region | quote }}
+  routerRef:
+    name: {{ $name }}-router
+  natIpAllocateOption: AUTO_ONLY
+  # Only this stack's subnet is NAT-ed, never the rest of the network.
+  sourceSubnetworkIpRangesToNat: LIST_OF_SUBNETWORKS
+  subnetwork:
+    - subnetworkRef:
+        {{- include "gcp-virtual-machine-stack.subnetRef" (dict "mode" $mode "subnet" $subnetName "project" $p "region" $region) | nindent 8 }}
+      sourceIpRangesToNat:
+        - ALL_IP_RANGES
+{{- end }}

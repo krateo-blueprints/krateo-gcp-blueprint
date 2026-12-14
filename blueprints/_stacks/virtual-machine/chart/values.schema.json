@@ -2,8 +2,12 @@
   "$schema": "http://json-schema.org/draft-07/schema",
   "type": "object",
   "title": "Google Cloud virtual machine",
-  "description": "A Compute Engine virtual machine you can log in to, with its network, firewall rule and (optionally) a static external IP, provisioned through Config Connector.",
-  "required": ["projectId", "region", "zone", "firewall"],
+  "description": "A Compute Engine virtual machine you can log in to, with its network, firewall rule and an optional external IP and Cloud NAT, provisioned through Config Connector. By default it has no external address and is reached through Identity-Aware Proxy (IAP) TCP forwarding.",
+  "required": [
+    "projectId",
+    "region",
+    "zone"
+  ],
   "properties": {
     "projectId": {
       "type": "string",
@@ -69,7 +73,11 @@
           "type": "string",
           "title": "Disk type",
           "description": "Persistent disk type.",
-          "enum": ["pd-standard", "pd-balanced", "pd-ssd"],
+          "enum": [
+            "pd-standard",
+            "pd-balanced",
+            "pd-ssd"
+          ],
           "default": "pd-balanced"
         }
       }
@@ -83,7 +91,10 @@
           "type": "string",
           "title": "Network mode",
           "description": "create: a new custom-mode VPC network and subnet, deleted with the machine. existing: an existing network and subnet that this blueprint only reads and never deletes.",
-          "enum": ["create", "existing"],
+          "enum": [
+            "create",
+            "existing"
+          ],
           "default": "create"
         },
         "subnetCidr": {
@@ -106,20 +117,24 @@
           "description": "Name of an existing subnet of that network, in the region above. Required when mode is existing.",
           "pattern": "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$",
           "default": ""
+        },
+        "cloudNat": {
+          "type": "boolean",
+          "title": "Cloud NAT",
+          "description": "Create a Cloud Router and Cloud NAT for this subnet, so a machine without an external address can reach the internet (package installs). Billed per hour and per GB by Google Cloud. In mode existing, every machine in the subnet gets egress, not only this one.",
+          "default": false
         }
       }
     },
     "firewall": {
       "type": "object",
       "title": "Firewall",
-      "description": "Inbound SSH is allowed only from the ranges listed here. There is no default: you choose who may reach the machine. Use 35.235.240.0/20 to allow only Identity-Aware Proxy tunnelling.",
-      "required": ["sshSourceRanges"],
+      "description": "Inbound SSH is always limited to source ranges. Access mode iap allows the Identity-Aware Proxy range 35.235.240.0/20 and, if you list any, those ranges too. Access mode externalIp allows only the ranges listed here, which are then required: there is no default and 0.0.0.0/0 is only ever what you typed.",
       "properties": {
         "sshSourceRanges": {
           "type": "array",
           "title": "SSH source ranges",
-          "description": "IPv4 CIDR ranges allowed to open port 22.",
-          "minItems": 1,
+          "description": "IPv4 CIDR ranges allowed to open port 22. Required when access.mode is externalIp.",
           "items": {
             "type": "string",
             "pattern": "^([0-9]{1,3}\\.){3}[0-9]{1,3}/[0-9]{1,2}$"
@@ -131,20 +146,36 @@
       "type": "object",
       "title": "Access",
       "properties": {
-        "method": {
+        "mode": {
           "type": "string",
-          "title": "Access method",
-          "description": "oslogin (recommended): people sign in with their Google identity, granted by IAM roles roles/compute.osLogin or roles/compute.osAdminLogin; no keys to manage. sshKeys: the public keys listed below are installed on the machine.",
-          "enum": ["oslogin", "sshKeys"],
+          "title": "Network path",
+          "description": "iap (default, recommended): no external address; people connect through an Identity-Aware Proxy TCP tunnel and need roles/iap.tunnelResourceAccessor. externalIp: a static external address is attached and firewall.sshSourceRanges is required.",
+          "enum": [
+            "iap",
+            "externalIp"
+          ],
+          "default": "iap"
+        },
+        "login": {
+          "type": "string",
+          "title": "Login method",
+          "description": "oslogin (recommended): people sign in with their Google identity, granted by roles/compute.osLogin or roles/compute.osAdminLogin; no keys to manage. sshKeys: the public keys listed below are installed on the machine.",
+          "enum": [
+            "oslogin",
+            "sshKeys"
+          ],
           "default": "oslogin"
         },
         "sshKeys": {
           "type": "array",
-          "title": "SSH public keys (method sshKeys)",
-          "description": "Public keys to install. Required when method is sshKeys. Public keys are not secrets.",
+          "title": "SSH public keys (login sshKeys)",
+          "description": "Public keys to install. Required when login is sshKeys. Public keys are not secrets.",
           "items": {
             "type": "object",
-            "required": ["user", "publicKey"],
+            "required": [
+              "user",
+              "publicKey"
+            ],
             "properties": {
               "user": {
                 "type": "string",
@@ -162,12 +193,6 @@
         }
       }
     },
-    "externalIp": {
-      "type": "boolean",
-      "title": "External IP",
-      "description": "Reserve a static external IPv4 address and attach it. Off by default: the machine then has only an internal address and is reached through Identity-Aware Proxy or from inside the network.",
-      "default": false
-    },
     "shieldedVm": {
       "type": "boolean",
       "title": "Shielded VM",
@@ -178,7 +203,117 @@
       "type": "object",
       "title": "Labels",
       "description": "Extra Google Cloud labels for the instance, its boot disk and the external address. Keys and values must be lowercase letters, digits, hyphens or underscores. They can not replace the blueprint's own labels.",
-      "additionalProperties": { "type": "string" }
+      "additionalProperties": {
+        "type": "string"
+      }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "access"
+        ],
+        "properties": {
+          "access": {
+            "required": [
+              "mode"
+            ],
+            "properties": {
+              "mode": {
+                "const": "externalIp"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "firewall"
+        ],
+        "properties": {
+          "firewall": {
+            "required": [
+              "sshSourceRanges"
+            ],
+            "properties": {
+              "sshSourceRanges": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "access"
+        ],
+        "properties": {
+          "access": {
+            "required": [
+              "login"
+            ],
+            "properties": {
+              "login": {
+                "const": "sshKeys"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "access": {
+            "required": [
+              "sshKeys"
+            ],
+            "properties": {
+              "sshKeys": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "network"
+        ],
+        "properties": {
+          "network": {
+            "required": [
+              "mode"
+            ],
+            "properties": {
+              "mode": {
+                "const": "existing"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "network": {
+            "required": [
+              "existingNetwork",
+              "existingSubnetwork"
+            ],
+            "properties": {
+              "existingNetwork": {
+                "minLength": 1
+              },
+              "existingSubnetwork": {
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

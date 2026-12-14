@@ -8,6 +8,7 @@ network:
   mode: existing
   existingNetwork: shared-vpc
   existingSubnetwork: shared-subnet
+  cloudNat: true
 firewall:
-  sshSourceRanges: ["203.0.113.0/24"]
+  sshSourceRanges: ["10.99.0.0/16"]
 labels: {team: platform, cost-center: "1234"}

@@ -1,6 +1,5 @@
-# Smallest valid Composition: only the required keys. Everything else takes the template defaults.
+# Smallest valid Composition: only the required keys. Everything else takes the template defaults
+# (access mode iap, OS Login, new network, no external address, no Cloud NAT).
 projectId: ci-example-project
 region: europe-west1
 zone: europe-west1-b
-firewall:
-  sshSourceRanges: ["35.235.240.0/20"]

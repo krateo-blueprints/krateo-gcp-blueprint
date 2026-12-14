@@ -1,0 +1,12 @@
+{
+  "instances": {"items": [
+    {"apiVersion": "compute.cnrm.cloud.google.com/v1beta1", "kind": "ComputeInstance", "metadata": {"name": "vm-ci"},
+     "status": {"conditions": [{"type": "Ready", "status": "True", "reason": "UpToDate"}], "currentStatus": "RUNNING", "instanceId": "123", "cpuPlatform": "Intel Broadwell", "observedGeneration": 1}}
+  ]},
+  "addresses": {"items": [
+    {"apiVersion": "compute.cnrm.cloud.google.com/v1beta1", "kind": "ComputeAddress", "metadata": {"name": "vm-ci-internal-ip"},
+     "status": {"conditions": [{"type": "Ready", "status": "True"}], "observedState": {"address": "10.10.0.2"}}},
+    {"apiVersion": "compute.cnrm.cloud.google.com/v1beta1", "kind": "ComputeAddress", "metadata": {"name": "vm-ci-ip"},
+     "status": {"conditions": [{"type": "Ready", "status": "True"}], "observedState": {"address": "203.0.113.10"}}}
+  ]}
+}

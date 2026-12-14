@@ -27,3 +27,12 @@ cnrm.cloud.google.com/project-id: {{ .Values.projectId | quote }}
 {{- /* "delete" is Config Connector's default, written out so deleting the Composition visibly deletes the cloud resources. */}}
 cnrm.cloud.google.com/deletion-policy: delete
 {{- end -}}
+
+{{/* The subnet as a Config Connector ref: by name when this stack created it, by URI when it exists already. */}}
+{{- define "gcp-virtual-machine-stack.subnetRef" -}}
+{{- if eq .mode "create" }}
+name: {{ .subnet }}
+{{- else }}
+external: {{ printf "projects/%s/regions/%s/subnetworks/%s" .project .region .subnet | quote }}
+{{- end }}
+{{- end -}}

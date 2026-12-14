@@ -1,0 +1,22 @@
+# The RESTAction the CompositionDefinition's spec.apiRef points at. Apply it with compositiondefinition.yaml,
+# in the same namespace. No source code: it reads Config Connector objects through the Kubernetes API.
+#
+# It has no endpointRef, so snowplow dispatches each stage as the identity core-provider issues to this
+# definition's composition controller (group krateo:cdc:<resource>-<apiVersion>). core-provider generates
+# the read RBAC for that group from this read-set (list computeinstances and computeaddresses in the
+# composition's namespace); see docs/apiref-rbac.yaml for the manual form when apiRefRBAC is off.
+#
+# .compositionName and .compositionNamespace are injected per composition by the controller. The stages
+# select by the label the chart puts on its resources, krateo-composition=<name>, and are lists, so a
+# composition without an external address gets an empty result and not a 404.
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: gcp-virtual-machine-stack-status
+  namespace: gcp-virtual-machine-system
+spec:
+  api:
+    - name: instances
+      path: ${ "/apis/compute.cnrm.cloud.google.com/v1beta1/namespaces/\(.compositionNamespace)/computeinstances?labelSelector=krateo-composition%3D\(.compositionName)" }
+    - name: addresses
+      path: ${ "/apis/compute.cnrm.cloud.google.com/v1beta1/namespaces/\(.compositionNamespace)/computeaddresses?labelSelector=krateo-composition%3D\(.compositionName)" }
