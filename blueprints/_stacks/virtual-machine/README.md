@@ -78,7 +78,7 @@ There are two ways to reach the machine, and the default works out of the box:
   `roles/iap.tunnelResourceAccessor` and connect with
   `gcloud compute ssh NAME --project P --zone Z --tunnel-through-iap`. `access.sshSourceRanges` is
   not required.
-- **`externalIp`.** A static external address is attached, and `firewall.sshSourceRanges` is required:
+- **`externalIp`.** A static external address is attached, and `access.sshSourceRanges` is required:
   only those ranges can reach port 22.
 
 Independently, **`login.method`** says who is allowed in: `oslogin` (default) uses Google identities
