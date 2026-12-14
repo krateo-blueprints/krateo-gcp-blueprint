@@ -3,3 +3,4 @@
 
 # the compiled generator binary (go build ./... drops it here)
 tools/kccgen/kccgen
+tools/stackcrd/stackcrd

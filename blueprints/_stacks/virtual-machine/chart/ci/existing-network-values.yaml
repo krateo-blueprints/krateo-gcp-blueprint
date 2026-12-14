@@ -1,0 +1,14 @@
+projectId: ci-example-project
+region: europe-west1
+zone: europe-west1-c
+machineType: e2-standard-2
+bootImage: {project: ubuntu-os-cloud, family: ubuntu-2404-lts-amd64}
+bootDisk: {sizeGb: 50, type: pd-ssd}
+network:
+  mode: existing
+  existingNetwork: shared-vpc
+  existingSubnetwork: shared-subnet
+  cloudNat: true
+access:
+  sshSourceRanges: ["10.99.0.0/16"]
+labels: {team: platform, cost-center: "1234"}

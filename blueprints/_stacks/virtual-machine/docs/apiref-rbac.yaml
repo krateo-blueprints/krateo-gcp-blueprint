@@ -1,0 +1,24 @@
+# Manual RBAC for the outputs, ONLY for a cluster where core-provider's apiRefRBAC is disabled, or while the
+# definition reports ApiRefRBACComplete=False. By default core-provider generates this from restaction.yaml.
+# The group is per composition type: krateo:cdc:<resource>-<apiVersion>.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: krateo-cdc-gcpvirtualmachinestacks-status-read
+rules:
+  - apiGroups: ["compute.cnrm.cloud.google.com"]
+    resources: ["computeinstances", "computeaddresses"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: krateo-cdc-gcpvirtualmachinestacks-status-read
+subjects:
+  - kind: Group
+    name: krateo:cdc:gcpvirtualmachinestacks-v0-1-0
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: ClusterRole
+  name: krateo-cdc-gcpvirtualmachinestacks-status-read
+  apiGroup: rbac.authorization.k8s.io

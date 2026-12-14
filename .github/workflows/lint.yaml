@@ -62,6 +62,50 @@ jobs:
           [ "${n}" -gt 0 ] || { echo "::error::no charts found to render"; exit 1; }
           [ "${fail}" -eq 0 ]
 
+  # Outcome stacks (blueprints/_stacks/<name>): a multi-resource chart is more than a pass-through of one CRD, so
+  # it carries its own static test (renders every chart/ci values file, validates each rendered Config Connector
+  # resource against the single-resource blueprint's schema, checks refs, labels and deletion policy, and checks
+  # that bad inputs are refused). A glob that matches no test must not pass.
+  stacks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Install test dependencies
+        run: python3 -m pip install --user pyyaml jsonschema
+      - name: Static test of every stack
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          tests=(blueprints/_stacks/*/test/static_test.py)
+          [ "${#tests[@]}" -gt 0 ] || { echo "::error::no stack tests found"; exit 1; }
+          for t in "${tests[@]}"; do
+            echo "::group::${t}"
+            python3 -I "${t}"
+            echo "::endgroup::"
+          done
+
+  # The Composition CRD of every stack, generated the way core-provider generates it (plumbing crdgen, Managed).
+  # A schema crdgen refuses gives the CompositionDefinition no CRD at all (a default that fails its own pattern did
+  # exactly that), and a validation it cannot express is silently dropped (an `if/then` over another node). Both
+  # pass `helm template`, so only generating the CRD finds them. Fails on an error and on any dropped or distorted
+  # constraint unless the stack's crdgen-allow.txt lists it with a reason.
+  stack-crd:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/stackcrd/go.mod
+      - name: Generate every stack's CRD
+        working-directory: tools/stackcrd
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          stacks=(../../blueprints/_stacks/*/)
+          [ "${#stacks[@]}" -gt 0 ] || { echo "::error::no stacks found"; exit 1; }
+          go run . "${stacks[@]}"
+
   # The generator re-derives the Composition plural that plumbing/crdgen stamps and
   # core-provider reads back from discovery. A divergence breaks no build and fails no render --
   # it ships a customform that 404s. tools/kccgen/plural_test.go asserts the derivation AND

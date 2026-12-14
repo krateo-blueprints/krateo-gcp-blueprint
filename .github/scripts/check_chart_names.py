@@ -13,6 +13,8 @@ unrelated PR in another repo. Until this check existed the rule was verified by 
 
 THE RULE.
   blueprints/<apigroup>/<kind>/chart/Chart.yaml   ->  name: PREFIX-<apigroup>-<kind>
+  blueprints/_stacks/<name>/chart/Chart.yaml      ->  name: PREFIX-<name>-stack   (multi-resource outcome stacks;
+                                                      "_stacks" is not an API group, see the AWS repository)
   anything else                                   ->  must be in OPERATOR_CHARTS with its exact name
 A Chart.yaml at any other path FAILS. It is never skipped: a skip is how this rule rots.
 The name is read from `name:` in Chart.yaml with a YAML parser; it is never inferred from a path (the
@@ -52,6 +54,8 @@ def find_charts(root):
 def expected_for(path):
     """Return the expected chart name for path, or None if the path is not covered."""
     parts = path.split("/")
+    if len(parts) == 5 and parts[:2] == ["blueprints", "_stacks"] and parts[3] == "chart" and parts[4] == "Chart.yaml":
+        return "%s-%s-stack" % (PREFIX, parts[2])
     if len(parts) == 5 and parts[0] == "blueprints" and parts[3] == "chart" and parts[4] == "Chart.yaml":
         return "%s-%s-%s" % (PREFIX, parts[1], parts[2])
     return OPERATOR_CHARTS.get(path)
@@ -142,6 +146,16 @@ def self_test():
         _write(r, "blueprints/a.b/k/chart/Chart.yaml", "name: aws-a.b-k\n")
         expect("wrong prefix fails", r,
                ["blueprints/a.b/k/chart/Chart.yaml: expected name %r, actual name %r" % (PREFIX + "-a.b-k", "aws-a.b-k")])
+
+        r = fresh("stack")
+        _write(r, "blueprints/_stacks/virtual-machine/chart/Chart.yaml", "name: %s-virtual-machine-stack\n" % PREFIX)
+        expect("stack chart named PREFIX-<name>-stack passes", r, None)
+
+        r = fresh("stackbad")
+        _write(r, "blueprints/_stacks/virtual-machine/chart/Chart.yaml", "name: %s-_stacks-virtual-machine\n" % PREFIX)
+        expect("stack chart named like a generated one fails", r,
+               ["blueprints/_stacks/virtual-machine/chart/Chart.yaml: expected name %r, actual name %r"
+                % (PREFIX + "-virtual-machine-stack", PREFIX + "-_stacks-virtual-machine")])
 
         r = fresh("kind")
         _write(r, "blueprints/a.b/k/chart/Chart.yaml", "name: %s-a.b\n" % PREFIX)

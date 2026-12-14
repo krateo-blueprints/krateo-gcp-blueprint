@@ -1,0 +1,115 @@
+{
+ "_source": "status schema of compute.cnrm.cloud.google.com/v1beta1 CRDs, k8s-config-connector config/crds/resources (master), descriptions stripped",
+ "schemas": {
+  "ComputeInstance": {
+   "properties": {
+    "conditions": {
+     "items": {
+      "properties": {
+       "lastTransitionTime": {
+        "type": "string"
+       },
+       "message": {
+        "type": "string"
+       },
+       "reason": {
+        "type": "string"
+       },
+       "status": {
+        "type": "string"
+       },
+       "type": {
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "cpuPlatform": {
+     "type": "string"
+    },
+    "currentStatus": {
+     "type": "string"
+    },
+    "instanceId": {
+     "type": "string"
+    },
+    "labelFingerprint": {
+     "type": "string"
+    },
+    "metadataFingerprint": {
+     "type": "string"
+    },
+    "observedGeneration": {
+     "format": "int64",
+     "type": "integer"
+    },
+    "selfLink": {
+     "type": "string"
+    },
+    "tagsFingerprint": {
+     "type": "string"
+    }
+   },
+   "type": "object",
+   "additionalProperties": false
+  },
+  "ComputeAddress": {
+   "properties": {
+    "conditions": {
+     "items": {
+      "properties": {
+       "lastTransitionTime": {
+        "type": "string"
+       },
+       "message": {
+        "type": "string"
+       },
+       "reason": {
+        "type": "string"
+       },
+       "status": {
+        "type": "string"
+       },
+       "type": {
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "creationTimestamp": {
+     "type": "string"
+    },
+    "labelFingerprint": {
+     "type": "string"
+    },
+    "observedGeneration": {
+     "format": "int64",
+     "type": "integer"
+    },
+    "observedState": {
+     "properties": {
+      "address": {
+       "type": "string"
+      }
+     },
+     "type": "object"
+    },
+    "selfLink": {
+     "type": "string"
+    },
+    "users": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    }
+   },
+   "type": "object",
+   "additionalProperties": false
+  }
+ }
+}
