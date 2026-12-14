@@ -279,6 +279,16 @@ def main():
             md = {m["key"]: m["value"] for m in d["ComputeInstance"]["spec"]["metadata"]}
             if md.get("enable-oslogin") != "TRUE":
                 fail("OS Login must be the default login")
+        # values.yaml IS the CRD default wherever the schema declares one: the two must not disagree
+        sch0 = json.load(open(os.path.join(CHART, "values.schema.json")))
+        vy = yaml.safe_load(open(os.path.join(CHART, "values.yaml")))
+        def defaults(node, val, path=""):
+            for k, sub in node.get("properties", {}).items():
+                if "default" in sub and k in val and val[k] != sub["default"]:
+                    fail("values.yaml %s%s = %r but the schema default is %r" % (path, k, val[k], sub["default"]))
+                if sub.get("type") == "object" and isinstance(val.get(k), dict):
+                    defaults(sub, val[k], path + k + ".")
+        defaults(sch0, vy)
         # the Composition schema: what has no default is required, and each conditional is enforced
         base = os.path.join(CHART, "ci", "default-values.yaml")
         schema = json.load(open(os.path.join(CHART, "values.schema.json")))

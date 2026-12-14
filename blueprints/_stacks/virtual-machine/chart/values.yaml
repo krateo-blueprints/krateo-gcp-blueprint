@@ -1,9 +1,8 @@
 # Composition spec for gcp-virtual-machine-stack.
 #
-# core-provider builds the Composition CRD from values.schema.json ONLY. This file is not the
-# Composition's defaults: it is a schema-valid example so `helm template` renders a complete
-# machine. Required keys (projectId, region, zone) have no default in the schema, so the values here
-# are placeholders that name nothing real.
+# The CRD's defaults are this file's values wherever values.schema.json declares a default, so editing
+# machineType here changes every new machine's default. Keys the schema does not default (projectId,
+# region, zone) are placeholders that only `helm template` uses.
 projectId: example-project-123
 region: europe-west1
 zone: europe-west1-b
