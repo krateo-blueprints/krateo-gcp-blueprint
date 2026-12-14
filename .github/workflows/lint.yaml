@@ -62,6 +62,29 @@ jobs:
           [ "${n}" -gt 0 ] || { echo "::error::no charts found to render"; exit 1; }
           [ "${fail}" -eq 0 ]
 
+  # Outcome stacks (blueprints/_stacks/<name>): a multi-resource chart is more than a pass-through of one CRD, so
+  # it carries its own static test (renders every chart/ci values file, validates each rendered Config Connector
+  # resource against the single-resource blueprint's schema, checks refs, labels and deletion policy, and checks
+  # that bad inputs are refused). A glob that matches no test must not pass.
+  stacks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Install test dependencies
+        run: python3 -m pip install --user pyyaml jsonschema
+      - name: Static test of every stack
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          tests=(blueprints/_stacks/*/test/static_test.py)
+          [ "${#tests[@]}" -gt 0 ] || { echo "::error::no stack tests found"; exit 1; }
+          for t in "${tests[@]}"; do
+            echo "::group::${t}"
+            python3 -I "${t}"
+            echo "::endgroup::"
+          done
+
   # The generator re-derives the Composition plural that plumbing/crdgen stamps and
   # core-provider reads back from discovery. A divergence breaks no build and fails no render --
   # it ships a customform that 404s. tools/kccgen/plural_test.go asserts the derivation AND

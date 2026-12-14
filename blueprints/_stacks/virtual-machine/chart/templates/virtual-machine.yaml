@@ -1,0 +1,217 @@
+{{- /*
+A working virtual machine from the install form alone. Config Connector resources wired with its own
+*Ref fields; Config Connector orders creation itself (a resource waits until what it references is Ready):
+
+  ComputeNetwork  <- ComputeSubnetwork (networkRef) <- ComputeInstance (networkInterface[].subnetworkRef)
+  ComputeNetwork  <- ComputeFirewall   (networkRef) -> instance, by the network tag <name>-ssh
+  ComputeAddress  <- ComputeInstance   (networkInterface[].accessConfig[].natIpRef), only when externalIp
+  Boot image: bootDisk.initializeParams.sourceImageRef.external = the image family URL
+
+network.mode=existing renders no network and no subnet: the machine and the firewall point at yours
+by name (`external`), and neither is ever deleted by this blueprint.
+
+`.Values` keys with a schema default are read through `default` as well: the apiserver fills a nested
+default only when its parent object exists, so a Composition that omits `network` would otherwise
+render with nothing.
+*/ -}}
+{{- $name := .Release.Name -}}
+{{- $ns := .Release.Namespace -}}
+{{- $p := .Values.projectId -}}
+{{- $region := .Values.region -}}
+{{- $zone := .Values.zone -}}
+{{- $net := .Values.network | default dict -}}
+{{- $mode := $net.mode | default "create" -}}
+{{- $img := .Values.bootImage | default dict -}}
+{{- $disk := .Values.bootDisk | default dict -}}
+{{- $acc := .Values.access | default dict -}}
+{{- $method := $acc.method | default "oslogin" -}}
+{{- $ranges := (.Values.firewall | default dict).sshSourceRanges | default list -}}
+{{- $shielded := hasKey .Values "shieldedVm" | ternary .Values.shieldedVm true -}}
+
+{{- /* Fail at render time, with the reason, instead of handing Config Connector something it will reject. */ -}}
+{{- if not (regexMatch "^[a-z]([-a-z0-9]{0,48}[a-z0-9])?$" $name) -}}
+{{- fail (printf "the Composition name %q becomes the name of the Google Cloud resources: lowercase letters, digits and hyphens, starting with a letter, at most 50 characters" $name) -}}
+{{- end -}}
+{{- if not (hasPrefix (printf "%s-" $region) $zone) -}}
+{{- fail (printf "zone %q is not in region %q" $zone $region) -}}
+{{- end -}}
+{{- if eq (len $ranges) 0 -}}
+{{- fail "firewall.sshSourceRanges is required: list the ranges allowed to reach port 22 (there is no default)" -}}
+{{- end -}}
+{{- if and (ne $mode "create") (ne $mode "existing") -}}
+{{- fail (printf "network.mode must be create or existing, got %q" $mode) -}}
+{{- end -}}
+{{- if and (eq $mode "existing") (or (not $net.existingNetwork) (not $net.existingSubnetwork)) -}}
+{{- fail "network.mode is existing: network.existingNetwork and network.existingSubnetwork are both required" -}}
+{{- end -}}
+{{- if and (ne $method "oslogin") (ne $method "sshKeys") -}}
+{{- fail (printf "access.method must be oslogin or sshKeys, got %q" $method) -}}
+{{- end -}}
+{{- if and (eq $method "sshKeys") (not $acc.sshKeys) -}}
+{{- fail "access.method is sshKeys: access.sshKeys needs at least one key" -}}
+{{- end -}}
+
+{{- $networkName := ternary (printf "%s-net" $name) $net.existingNetwork (eq $mode "create") -}}
+{{- $subnetName := ternary (printf "%s-subnet" $name) $net.existingSubnetwork (eq $mode "create") -}}
+{{- $sshTag := printf "%s-ssh" $name -}}
+{{- $image := printf "projects/%s/global/images/family/%s" ($img.project | default "debian-cloud") ($img.family | default "debian-12") -}}
+{{- if eq $mode "create" }}
+apiVersion: compute.cnrm.cloud.google.com/v1beta1
+kind: ComputeNetwork
+metadata:
+  name: {{ $networkName }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "gcp-virtual-machine-stack.labels" . | nindent 4 }}
+  annotations:
+    {{- include "gcp-virtual-machine-stack.annotations" . | nindent 4 }}
+spec:
+  description: {{ printf "Network of the Krateo composition %s" $name | quote }}
+  # Custom mode: only the subnet below exists, nothing is created per region behind your back.
+  autoCreateSubnetworks: false
+  routingMode: REGIONAL
+---
+apiVersion: compute.cnrm.cloud.google.com/v1beta1
+kind: ComputeSubnetwork
+metadata:
+  name: {{ $subnetName }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "gcp-virtual-machine-stack.labels" . | nindent 4 }}
+  annotations:
+    {{- include "gcp-virtual-machine-stack.annotations" . | nindent 4 }}
+spec:
+  description: {{ printf "Subnet of the Krateo composition %s" $name | quote }}
+  region: {{ $region | quote }}
+  ipCidrRange: {{ $net.subnetCidr | default "10.10.0.0/24" | quote }}
+  privateIpGoogleAccess: true
+  networkRef:
+    name: {{ $networkName }}
+---
+{{- end }}
+apiVersion: compute.cnrm.cloud.google.com/v1beta1
+kind: ComputeFirewall
+metadata:
+  name: {{ $name }}-allow-ssh
+  namespace: {{ $ns }}
+  labels:
+    {{- include "gcp-virtual-machine-stack.labels" . | nindent 4 }}
+  annotations:
+    {{- include "gcp-virtual-machine-stack.annotations" . | nindent 4 }}
+spec:
+  description: {{ printf "SSH to the Krateo composition %s, from the listed source ranges only" $name | quote }}
+  direction: INGRESS
+  priority: 1000
+  networkRef:
+    {{- if eq $mode "create" }}
+    name: {{ $networkName }}
+    {{- else }}
+    external: {{ printf "projects/%s/global/networks/%s" $p $networkName | quote }}
+    {{- end }}
+  sourceRanges:
+    {{- range $ranges }}
+    - {{ . | quote }}
+    {{- end }}
+  targetTags:
+    - {{ $sshTag | quote }}
+  allow:
+    - protocol: tcp
+      ports:
+        - "22"
+{{- if .Values.externalIp }}
+---
+apiVersion: compute.cnrm.cloud.google.com/v1beta1
+kind: ComputeAddress
+metadata:
+  name: {{ $name }}-ip
+  namespace: {{ $ns }}
+  labels:
+    {{- include "gcp-virtual-machine-stack.cloudLabels" . | nindent 4 }}
+  annotations:
+    {{- include "gcp-virtual-machine-stack.annotations" . | nindent 4 }}
+spec:
+  description: {{ printf "External address of the Krateo composition %s" $name | quote }}
+  location: {{ $region | quote }}
+  addressType: EXTERNAL
+  ipVersion: IPV4
+{{- end }}
+---
+apiVersion: compute.cnrm.cloud.google.com/v1beta1
+kind: ComputeInstance
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "gcp-virtual-machine-stack.cloudLabels" . | nindent 4 }}
+  annotations:
+    {{- include "gcp-virtual-machine-stack.annotations" . | nindent 4 }}
+spec:
+  description: {{ printf "Virtual machine of the Krateo composition %s" $name | quote }}
+  zone: {{ $zone | quote }}
+  machineType: {{ .Values.machineType | default "e2-small" | quote }}
+  # Deleting the Composition must delete the machine.
+  deletionProtection: false
+  tags:
+    - {{ $sshTag | quote }}
+  bootDisk:
+    autoDelete: true
+    initializeParams:
+      size: {{ $disk.sizeGb | default 20 }}
+      type: {{ $disk.type | default "pd-balanced" | quote }}
+      sourceImageRef:
+        external: {{ $image | quote }}
+      labels:
+        {{- include "gcp-virtual-machine-stack.cloudLabels" . | nindent 8 }}
+  networkInterface:
+    - subnetworkRef:
+        {{- if eq $mode "create" }}
+        name: {{ $subnetName }}
+        {{- else }}
+        external: {{ printf "projects/%s/regions/%s/subnetworks/%s" $p $region $subnetName | quote }}
+        {{- end }}
+      {{- if .Values.externalIp }}
+      accessConfig:
+        - natIpRef:
+            name: {{ $name }}-ip
+          networkTier: PREMIUM
+      {{- end }}
+  {{- if $shielded }}
+  shieldedInstanceConfig:
+    enableSecureBoot: true
+    enableVtpm: true
+    enableIntegrityMonitoring: true
+  {{- end }}
+  metadata:
+    {{- if eq $method "oslogin" }}
+    - key: enable-oslogin
+      value: "TRUE"
+    {{- else }}
+    # Said explicitly: a project that turns OS Login on would otherwise ignore these keys.
+    - key: enable-oslogin
+      value: "FALSE"
+    - key: ssh-keys
+      value: |-
+        {{- range $acc.sshKeys }}
+        {{ printf "%s:%s" .user .publicKey }}
+        {{- end }}
+    {{- end }}
+---
+{{- /* What a person needs to reach the machine. Values that exist only after Google Cloud answers
+(the IPs) are not templated here: a chart cannot read them, so the commands that print them are. */}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-access
+  namespace: {{ $ns }}
+  labels:
+    {{- include "gcp-virtual-machine-stack.labels" . | nindent 4 }}
+data:
+  project: {{ $p | quote }}
+  zone: {{ $zone | quote }}
+  accessMethod: {{ $method | quote }}
+  {{- $iap := has "35.235.240.0/20" $ranges }}
+  sshCommand: {{ printf "gcloud compute ssh %s --project %s --zone %s%s" $name $p $zone (ternary " --tunnel-through-iap" "" $iap) | quote }}
+  internalIpCommand: {{ printf "gcloud compute instances describe %s --project %s --zone %s --format='get(networkInterfaces[0].networkIP)'" $name $p $zone | quote }}
+  {{- if .Values.externalIp }}
+  externalIpCommand: {{ printf "gcloud compute addresses describe %s-ip --project %s --region %s --format='get(address)'" $name $p $region | quote }}
+  {{- end }}

@@ -1,0 +1,184 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "type": "object",
+  "title": "Google Cloud virtual machine",
+  "description": "A Compute Engine virtual machine you can log in to, with its network, firewall rule and (optionally) a static external IP, provisioned through Config Connector.",
+  "required": ["projectId", "region", "zone", "firewall"],
+  "properties": {
+    "projectId": {
+      "type": "string",
+      "title": "Project ID",
+      "description": "Google Cloud project that owns every resource. Becomes the cnrm.cloud.google.com/project-id annotation.",
+      "minLength": 6,
+      "maxLength": 30,
+      "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+    },
+    "region": {
+      "type": "string",
+      "title": "Region",
+      "description": "Region of the subnet and of the external address, for example europe-west1.",
+      "pattern": "^[a-z]+-[a-z]+[0-9]+$"
+    },
+    "zone": {
+      "type": "string",
+      "title": "Zone",
+      "description": "Zone of the instance. It must belong to the region, for example europe-west1-b.",
+      "pattern": "^[a-z]+-[a-z]+[0-9]+-[a-z]$"
+    },
+    "machineType": {
+      "type": "string",
+      "title": "Machine type",
+      "description": "Compute Engine machine type, for example e2-small or e2-standard-4.",
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "default": "e2-small"
+    },
+    "bootImage": {
+      "type": "object",
+      "title": "Boot image",
+      "description": "The newest non-deprecated image of a family, resolved by Google Cloud when the instance is created.",
+      "properties": {
+        "project": {
+          "type": "string",
+          "title": "Image project",
+          "description": "Project that publishes the image family, for example debian-cloud or ubuntu-os-cloud.",
+          "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]$",
+          "default": "debian-cloud"
+        },
+        "family": {
+          "type": "string",
+          "title": "Image family",
+          "description": "Image family, for example debian-12 or ubuntu-2404-lts-amd64.",
+          "pattern": "^[a-z][a-z0-9-]*[a-z0-9]$",
+          "default": "debian-12"
+        }
+      }
+    },
+    "bootDisk": {
+      "type": "object",
+      "title": "Boot disk",
+      "properties": {
+        "sizeGb": {
+          "type": "integer",
+          "title": "Size (GB)",
+          "description": "Boot disk size in GB.",
+          "minimum": 10,
+          "maximum": 65536,
+          "default": 20
+        },
+        "type": {
+          "type": "string",
+          "title": "Disk type",
+          "description": "Persistent disk type.",
+          "enum": ["pd-standard", "pd-balanced", "pd-ssd"],
+          "default": "pd-balanced"
+        }
+      }
+    },
+    "network": {
+      "type": "object",
+      "title": "Network",
+      "description": "Create a dedicated VPC network and subnet for this machine, or attach it to a subnet that already exists.",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "title": "Network mode",
+          "description": "create: a new custom-mode VPC network and subnet, deleted with the machine. existing: an existing network and subnet that this blueprint only reads and never deletes.",
+          "enum": ["create", "existing"],
+          "default": "create"
+        },
+        "subnetCidr": {
+          "type": "string",
+          "title": "Subnet CIDR (mode create)",
+          "description": "IPv4 range of the new subnet. Used only when mode is create.",
+          "pattern": "^([0-9]{1,3}\\.){3}[0-9]{1,3}/[0-9]{1,2}$",
+          "default": "10.10.0.0/24"
+        },
+        "existingNetwork": {
+          "type": "string",
+          "title": "Existing network name (mode existing)",
+          "description": "Name of an existing VPC network in the project. Required when mode is existing.",
+          "pattern": "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$",
+          "default": ""
+        },
+        "existingSubnetwork": {
+          "type": "string",
+          "title": "Existing subnet name (mode existing)",
+          "description": "Name of an existing subnet of that network, in the region above. Required when mode is existing.",
+          "pattern": "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$",
+          "default": ""
+        }
+      }
+    },
+    "firewall": {
+      "type": "object",
+      "title": "Firewall",
+      "description": "Inbound SSH is allowed only from the ranges listed here. There is no default: you choose who may reach the machine. Use 35.235.240.0/20 to allow only Identity-Aware Proxy tunnelling.",
+      "required": ["sshSourceRanges"],
+      "properties": {
+        "sshSourceRanges": {
+          "type": "array",
+          "title": "SSH source ranges",
+          "description": "IPv4 CIDR ranges allowed to open port 22.",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^([0-9]{1,3}\\.){3}[0-9]{1,3}/[0-9]{1,2}$"
+          }
+        }
+      }
+    },
+    "access": {
+      "type": "object",
+      "title": "Access",
+      "properties": {
+        "method": {
+          "type": "string",
+          "title": "Access method",
+          "description": "oslogin (recommended): people sign in with their Google identity, granted by IAM roles roles/compute.osLogin or roles/compute.osAdminLogin; no keys to manage. sshKeys: the public keys listed below are installed on the machine.",
+          "enum": ["oslogin", "sshKeys"],
+          "default": "oslogin"
+        },
+        "sshKeys": {
+          "type": "array",
+          "title": "SSH public keys (method sshKeys)",
+          "description": "Public keys to install. Required when method is sshKeys. Public keys are not secrets.",
+          "items": {
+            "type": "object",
+            "required": ["user", "publicKey"],
+            "properties": {
+              "user": {
+                "type": "string",
+                "title": "Login user",
+                "pattern": "^[a-z_][a-z0-9_-]{0,31}$"
+              },
+              "publicKey": {
+                "type": "string",
+                "title": "Public key",
+                "description": "One line, for example: ssh-ed25519 AAAA... comment",
+                "pattern": "^(ssh-rsa|ssh-ed25519|ecdsa-sha2-nistp(256|384|521)) [A-Za-z0-9+/=]+( [^\\n]*)?$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "externalIp": {
+      "type": "boolean",
+      "title": "External IP",
+      "description": "Reserve a static external IPv4 address and attach it. Off by default: the machine then has only an internal address and is reached through Identity-Aware Proxy or from inside the network.",
+      "default": false
+    },
+    "shieldedVm": {
+      "type": "boolean",
+      "title": "Shielded VM",
+      "description": "Enable Secure Boot, vTPM and integrity monitoring. Turn it off only for an image that does not support them.",
+      "default": true
+    },
+    "labels": {
+      "type": "object",
+      "title": "Labels",
+      "description": "Extra Google Cloud labels for the instance, its boot disk and the external address. Keys and values must be lowercase letters, digits, hyphens or underscores. They can not replace the blueprint's own labels.",
+      "additionalProperties": { "type": "string" }
+    }
+  }
+}

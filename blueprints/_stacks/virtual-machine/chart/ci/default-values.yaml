@@ -1,0 +1,6 @@
+# Smallest valid Composition: only the required keys. Everything else takes the template defaults.
+projectId: ci-example-project
+region: europe-west1
+zone: europe-west1-b
+firewall:
+  sshSourceRanges: ["35.235.240.0/20"]
