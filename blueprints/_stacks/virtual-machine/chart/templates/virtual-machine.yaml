@@ -30,11 +30,12 @@ render with nothing.
 {{- $img := .Values.bootImage | default dict -}}
 {{- $disk := .Values.bootDisk | default dict -}}
 {{- $acc := .Values.access | default dict -}}
-{{- $login := $acc.login | default "oslogin" -}}
+{{- $lg := .Values.login | default dict -}}
+{{- $login := $lg.method | default "oslogin" -}}
 {{- $accessMode := $acc.mode | default "iap" -}}
 {{- $externalIp := eq $accessMode "externalIp" -}}
 {{- $natOn := $net.cloudNat | default false -}}
-{{- $given := (.Values.firewall | default dict).sshSourceRanges | default list -}}
+{{- $given := $acc.sshSourceRanges | default list -}}
 {{- /* IAP's TCP forwarding comes from this fixed Google range; in externalIp mode only what the user lists. */ -}}
 {{- $ranges := ternary $given (concat (list "35.235.240.0/20") $given | uniq) $externalIp -}}
 {{- $shielded := hasKey .Values "shieldedVm" | ternary .Values.shieldedVm true -}}
@@ -50,7 +51,7 @@ render with nothing.
 {{- fail (printf "access.mode must be iap or externalIp, got %q" $accessMode) -}}
 {{- end -}}
 {{- if and $externalIp (eq (len $given) 0) -}}
-{{- fail "access.mode is externalIp: firewall.sshSourceRanges is required, list the ranges allowed to reach port 22 (there is no default)" -}}
+{{- fail "access.mode is externalIp: access.sshSourceRanges is required, list the ranges allowed to reach port 22 (there is no default)" -}}
 {{- end -}}
 {{- if and (ne $mode "create") (ne $mode "existing") -}}
 {{- fail (printf "network.mode must be create or existing, got %q" $mode) -}}
@@ -59,10 +60,10 @@ render with nothing.
 {{- fail "network.mode is existing: network.existingNetwork and network.existingSubnetwork are both required" -}}
 {{- end -}}
 {{- if and (ne $login "oslogin") (ne $login "sshKeys") -}}
-{{- fail (printf "access.login must be oslogin or sshKeys, got %q" $login) -}}
+{{- fail (printf "login.method must be oslogin or sshKeys, got %q" $login) -}}
 {{- end -}}
-{{- if and (eq $login "sshKeys") (not $acc.sshKeys) -}}
-{{- fail "access.login is sshKeys: access.sshKeys needs at least one key" -}}
+{{- if and (eq $login "sshKeys") (not $lg.sshKeys) -}}
+{{- fail "login.method is sshKeys: login.sshKeys needs at least one key" -}}
 {{- end -}}
 
 {{- $networkName := ternary (printf "%s-net" $name) $net.existingNetwork (eq $mode "create") -}}
@@ -220,7 +221,7 @@ spec:
       value: "FALSE"
     - key: ssh-keys
       value: |-
-        {{- range $acc.sshKeys }}
+        {{- range $lg.sshKeys }}
         {{ printf "%s:%s" .user .publicKey }}
         {{- end }}
     {{- end }}

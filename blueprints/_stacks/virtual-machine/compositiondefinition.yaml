@@ -47,7 +47,7 @@ spec:
       type: string
       expression: |-
         ${ (.spec.access.mode // "iap") as $m
-           | (.spec.access.login // "oslogin") as $l
+           | (.spec.login.method // "oslogin") as $l
            | "gcloud compute ssh " + .self.metadata.name + " --project " + .spec.projectId + " --zone " + .spec.zone
              + (if $m == "iap" then " --tunnel-through-iap" else "" end)
              + "  # "

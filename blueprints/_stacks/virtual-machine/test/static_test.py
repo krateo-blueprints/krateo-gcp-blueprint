@@ -216,7 +216,7 @@ def check_outputs():
     a1 = acc(base_spec)
     if not (a1.startswith("gcloud compute ssh vm-ci --project p1 --zone europe-west1-b --tunnel-through-iap") and "roles/iap.tunnelResourceAccessor" in a1 and "roles/compute.osLogin" in a1):
         fail("access hint for iap + OS Login wrong: %r" % a1)
-    a2 = acc({**base_spec, "access": {"mode": "externalIp", "login": "sshKeys"}})
+    a2 = acc({**base_spec, "access": {"mode": "externalIp"}, "login": {"method": "sshKeys"}})
     if "--tunnel-through-iap" in a2 or "SSH key login" not in a2 or "iap" in a2.lower():
         fail("access hint for externalIp + sshKeys wrong: %r" % a2)
     print("ok   outputs: %d projections, RESTAction read-set %s" % (len(proj), sorted(plural_read)))
@@ -291,13 +291,13 @@ def main():
         cases = [  # (label, extra keys, should the schema accept it)
             ("iap needs no source ranges", {}, True),
             ("explicit iap, no firewall", {"access": {"mode": "iap"}}, True),
-            ("externalIp without firewall", {"access": {"mode": "externalIp"}}, False),
-            ("externalIp with empty ranges", {"access": {"mode": "externalIp"}, "firewall": {"sshSourceRanges": []}}, False),
-            ("externalIp with ranges", {"access": {"mode": "externalIp"}, "firewall": {"sshSourceRanges": ["198.51.100.0/24"]}}, True),
+            ("externalIp without ranges", {"access": {"mode": "externalIp"}}, False),
+            ("externalIp with empty ranges", {"access": {"mode": "externalIp", "sshSourceRanges": []}}, False),
+            ("externalIp with ranges", {"access": {"mode": "externalIp", "sshSourceRanges": ["198.51.100.0/24"]}}, True),
             ("unknown access mode", {"access": {"mode": "vpn"}}, False),
-            ("sshKeys without keys", {"access": {"login": "sshKeys"}}, False),
-            ("sshKeys with empty keys", {"access": {"login": "sshKeys", "sshKeys": []}}, False),
-            ("sshKeys with a key", {"access": {"login": "sshKeys", "sshKeys": [ssh]}}, True),
+            ("sshKeys without keys", {"login": {"method": "sshKeys"}}, False),
+            ("sshKeys with empty keys", {"login": {"method": "sshKeys", "sshKeys": []}}, False),
+            ("sshKeys with a key", {"login": {"method": "sshKeys", "sshKeys": [ssh]}}, True),
             ("existing without names", {"network": {"mode": "existing"}}, False),
             ("existing with empty names", {"network": {"mode": "existing", "existingNetwork": "", "existingSubnetwork": ""}}, False),
             ("existing with names", {"network": {"mode": "existing", "existingNetwork": "n", "existingSubnetwork": "s"}}, True),
@@ -316,10 +316,10 @@ def main():
         # the template's own checks (a second line of defence: a CRD generator may drop if/then), with the schema off
         neg = [
             ("zone outside region", ['zone="europe-west4-a"'], "is not in region", "vm-ci"),
-            ("externalIp without ranges", ['access={"mode":"externalIp"}'], "firewall.sshSourceRanges is required", "vm-ci"),
+            ("externalIp without ranges", ['access={"mode":"externalIp"}'], "access.sshSourceRanges is required", "vm-ci"),
             ("unknown access mode", ['access={"mode":"vpn"}'], "access.mode must be", "vm-ci"),
             ("existing without names", ['network={"mode":"existing"}'], "both required", "vm-ci"),
-            ("sshKeys without keys", ['access={"login":"sshKeys"}'], "needs at least one key", "vm-ci"),
+            ("sshKeys without keys", ['login={"method":"sshKeys"}'], "needs at least one key", "vm-ci"),
             ("name starts with a digit", [], "lowercase letters", "9vm"),
             ("long name", [], "at most 50", "a" * 52),
         ]

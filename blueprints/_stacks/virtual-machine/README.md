@@ -53,18 +53,20 @@ default on purpose.
 | `network.existingNetwork`, `network.existingSubnetwork` | none | mode `existing`, both required then |
 | `network.cloudNat` | `false` | Cloud Router and Cloud NAT so a machine without an external address can reach the internet |
 | `access.mode` | `iap` | `iap` or `externalIp`, see Access |
-| `access.login` | `oslogin` | `oslogin` (recommended) or `sshKeys` |
-| `access.sshKeys` | none | `[{user, publicKey}]`, required for login `sshKeys` |
-| `firewall.sshSourceRanges` | none | Extra ranges allowed on port 22. **Required for mode `externalIp`**, no default: `0.0.0.0/0` is only ever what you typed |
+| `access.sshSourceRanges` | none | Extra ranges allowed on port 22. **Required for mode `externalIp`**, no default: `0.0.0.0/0` is only ever what you typed |
+| `login.method` | `oslogin` | `oslogin` (recommended) or `sshKeys` |
+| `login.sshKeys` | none | `[{user, publicKey}]`, required for method `sshKeys` |
 | `shieldedVm` | `true` | Secure Boot, vTPM, integrity monitoring |
 | `labels` | none | Extra Google Cloud labels; cannot replace the blueprint's own |
 
-The conditional rules (`externalIp` needs ranges, `sshKeys` needs keys, `existing` needs names) are in
-the schema as `if/then`, and again as `fail` checks in the template. The second is deliberate: whether `if/then`
-survives into the generated Composition CRD is unverified, and if it does not, the template is the only enforcement. The
-schema's own cases are tested by `test/static_test.py`. A Composition name that is not a valid Google
-Cloud name (lowercase letters, digits, hyphens, starts with a letter, at most 50 characters) is refused
-by the template.
+The conditional rules (`access.mode: externalIp` needs `access.sshSourceRanges`, `login.method: sshKeys`
+needs `login.sshKeys`, `network.mode: existing` needs both names) are `if/then` in the schema, and again as
+`fail` checks in the template. Each `if/then` sits on the object that holds both the discriminator and the
+dependent field, because that is the only shape core-provider's crdgen turns into a CEL rule on the
+Composition CRD; `tools/stackcrd` generates the CRD the way core-provider does and fails the build if any
+constraint is dropped. The template checks stay as the second line of defence. A Composition name that is
+not a valid Google Cloud name (lowercase letters, digits, hyphens, starts with a letter, at most 50
+characters) is refused by the template.
 
 ## Access
 
@@ -72,14 +74,14 @@ There are two ways to reach the machine, and the default works out of the box:
 
 - **`iap` (default).** The machine has no external address. The firewall allows
   `35.235.240.0/20`, the range Identity-Aware Proxy connects from, on tcp:22 (plus any
-  `firewall.sshSourceRanges` you add, for example a VPN range). People need
+  `access.sshSourceRanges` you add, for example a VPN range). People need
   `roles/iap.tunnelResourceAccessor` and connect with
-  `gcloud compute ssh NAME --project P --zone Z --tunnel-through-iap`. `firewall.sshSourceRanges` is
+  `gcloud compute ssh NAME --project P --zone Z --tunnel-through-iap`. `access.sshSourceRanges` is
   not required.
 - **`externalIp`.** A static external address is attached, and `firewall.sshSourceRanges` is required:
   only those ranges can reach port 22.
 
-Independently, **`access.login`** says who is allowed in: `oslogin` (default) uses Google identities
+Independently, **`login.method`** says who is allowed in: `oslogin` (default) uses Google identities
 granted `roles/compute.osLogin` (or `roles/compute.osAdminLogin`), with no keys to manage; `sshKeys`
 installs the public keys you list and turns OS Login off explicitly, so a project-level OS Login
 setting cannot ignore them. The stack does not manage IAM.

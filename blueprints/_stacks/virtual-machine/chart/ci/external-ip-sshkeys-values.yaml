@@ -4,11 +4,11 @@ zone: us-central1-a
 network:
   mode: create
   subnetCidr: "10.20.0.0/28"
-firewall:
-  sshSourceRanges: ["198.51.100.7/32"]
 access:
   mode: externalIp
-  login: sshKeys
+  sshSourceRanges: ["198.51.100.7/32"]
+login:
+  method: sshKeys
   sshKeys:
     - user: builder
       publicKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExample builder@example"

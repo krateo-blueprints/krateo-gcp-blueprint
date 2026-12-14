@@ -20,6 +20,7 @@ network:
   cloudNat: false
 access:
   mode: iap
-  login: oslogin
+login:
+  method: oslogin
 shieldedVm: true
 labels: {}

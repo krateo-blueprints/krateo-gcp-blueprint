@@ -108,15 +108,13 @@
           "type": "string",
           "title": "Existing network name (mode existing)",
           "description": "Name of an existing VPC network in the project. Required when mode is existing.",
-          "pattern": "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$",
-          "default": ""
+          "pattern": "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
         },
         "existingSubnetwork": {
           "type": "string",
           "title": "Existing subnet name (mode existing)",
           "description": "Name of an existing subnet of that network, in the region above. Required when mode is existing.",
-          "pattern": "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$",
-          "default": ""
+          "pattern": "^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
         },
         "cloudNat": {
           "type": "boolean",
@@ -124,27 +122,32 @@
           "description": "Create a Cloud Router and Cloud NAT for this subnet, so a machine without an external address can reach the internet (package installs). Billed per hour and per GB by Google Cloud. In mode existing, every machine in the subnet gets egress, not only this one.",
           "default": false
         }
-      }
-    },
-    "firewall": {
-      "type": "object",
-      "title": "Firewall",
-      "description": "Inbound SSH is always limited to source ranges. Access mode iap allows the Identity-Aware Proxy range 35.235.240.0/20 and, if you list any, those ranges too. Access mode externalIp allows only the ranges listed here, which are then required: there is no default and 0.0.0.0/0 is only ever what you typed.",
-      "properties": {
-        "sshSourceRanges": {
-          "type": "array",
-          "title": "SSH source ranges",
-          "description": "IPv4 CIDR ranges allowed to open port 22. Required when access.mode is externalIp.",
-          "items": {
-            "type": "string",
-            "pattern": "^([0-9]{1,3}\\.){3}[0-9]{1,3}/[0-9]{1,2}$"
+      },
+      "if": {
+        "properties": {
+          "mode": {
+            "const": "existing"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "existingNetwork",
+          "existingSubnetwork"
+        ],
+        "properties": {
+          "existingNetwork": {
+            "minLength": 1
+          },
+          "existingSubnetwork": {
+            "minLength": 1
           }
         }
       }
     },
     "access": {
       "type": "object",
-      "title": "Access",
+      "title": "Access: network path",
       "properties": {
         "mode": {
           "type": "string",
@@ -156,7 +159,41 @@
           ],
           "default": "iap"
         },
-        "login": {
+        "sshSourceRanges": {
+          "type": "array",
+          "title": "SSH source ranges",
+          "description": "IPv4 CIDR ranges allowed to open port 22, on top of the Identity-Aware Proxy range which access.mode iap always allows. Required when mode is externalIp: there is no default, and 0.0.0.0/0 is only ever what you typed.",
+          "items": {
+            "type": "string",
+            "pattern": "^([0-9]{1,3}\\.){3}[0-9]{1,3}/[0-9]{1,2}$"
+          }
+        }
+      },
+      "description": "How the machine is reached. Inbound SSH is always limited to source ranges: mode iap allows the Identity-Aware Proxy range 35.235.240.0/20 (and any ranges listed), mode externalIp allows only the ranges listed.",
+      "if": {
+        "properties": {
+          "mode": {
+            "const": "externalIp"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "sshSourceRanges"
+        ],
+        "properties": {
+          "sshSourceRanges": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "login": {
+      "type": "object",
+      "title": "Login",
+      "description": "Who may log in.",
+      "properties": {
+        "method": {
           "type": "string",
           "title": "Login method",
           "description": "oslogin (recommended): people sign in with their Google identity, granted by roles/compute.osLogin or roles/compute.osAdminLogin; no keys to manage. sshKeys: the public keys listed below are installed on the machine.",
@@ -169,7 +206,7 @@
         "sshKeys": {
           "type": "array",
           "title": "SSH public keys (login sshKeys)",
-          "description": "Public keys to install. Required when login is sshKeys. Public keys are not secrets.",
+          "description": "Public keys to install. Required when method is sshKeys. Public keys are not secrets.",
           "items": {
             "type": "object",
             "required": [
@@ -191,6 +228,23 @@
             }
           }
         }
+      },
+      "if": {
+        "properties": {
+          "method": {
+            "const": "sshKeys"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "sshKeys"
+        ],
+        "properties": {
+          "sshKeys": {
+            "minItems": 1
+          }
+        }
       }
     },
     "shieldedVm": {
@@ -207,113 +261,5 @@
         "type": "string"
       }
     }
-  },
-  "allOf": [
-    {
-      "if": {
-        "required": [
-          "access"
-        ],
-        "properties": {
-          "access": {
-            "required": [
-              "mode"
-            ],
-            "properties": {
-              "mode": {
-                "const": "externalIp"
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "required": [
-          "firewall"
-        ],
-        "properties": {
-          "firewall": {
-            "required": [
-              "sshSourceRanges"
-            ],
-            "properties": {
-              "sshSourceRanges": {
-                "minItems": 1
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "required": [
-          "access"
-        ],
-        "properties": {
-          "access": {
-            "required": [
-              "login"
-            ],
-            "properties": {
-              "login": {
-                "const": "sshKeys"
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "access": {
-            "required": [
-              "sshKeys"
-            ],
-            "properties": {
-              "sshKeys": {
-                "minItems": 1
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "required": [
-          "network"
-        ],
-        "properties": {
-          "network": {
-            "required": [
-              "mode"
-            ],
-            "properties": {
-              "mode": {
-                "const": "existing"
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "network": {
-            "required": [
-              "existingNetwork",
-              "existingSubnetwork"
-            ],
-            "properties": {
-              "existingNetwork": {
-                "minLength": 1
-              },
-              "existingSubnetwork": {
-                "minLength": 1
-              }
-            }
-          }
-        }
-      }
-    }
-  ]
+  }
 }
