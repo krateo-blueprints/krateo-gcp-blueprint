@@ -12,12 +12,14 @@ Create one Compute Engine instance through Krateo. Use a project you can throw a
   ```sh
   gcloud services enable compute.googleapis.com --project <project>
   ```
-- To log in with OS Login, your Google user needs `roles/compute.osLogin` on the project.
+- To log in through IAP with OS Login (the default), your Google user needs `roles/iap.tunnelResourceAccessor` and
+  `roles/compute.osLogin` on the project.
 
 ## 1. Register the blueprint
 
 ```sh
 kubectl create namespace gcp-virtual-machine-system
+kubectl apply -f restaction.yaml
 kubectl apply -f compositiondefinition.yaml
 kubectl wait compositiondefinition/gcp-virtual-machine-stack -n gcp-virtual-machine-system \
   --for=condition=Ready --timeout=300s
@@ -39,20 +41,24 @@ spec:
   projectId: <project>
   region: europe-west1
   zone: europe-west1-b
-  firewall:
-    sshSourceRanges: ["35.235.240.0/20"]
+  network:
+    cloudNat: true   # optional: lets the machine install packages
 EOF
 kubectl wait gcpvirtualmachinestack/demo-vm -n gcp-virtual-machine-system --for=condition=Ready --timeout=600s
 ```
 
 ## 3. Log in
 
+The composition's status carries the outputs:
+
 ```sh
-kubectl get configmap demo-vm-access -n gcp-virtual-machine-system -o jsonpath='{.data.sshCommand}'
-# gcloud compute ssh demo-vm --project <project> --zone europe-west1-b --tunnel-through-iap
+kubectl get gcpvirtualmachinestack demo-vm -n gcp-virtual-machine-system -o jsonpath='{.status.access}{"\n"}{.status.internalIP}{"\n"}{.status.instanceState}{"\n"}'
+# gcloud compute ssh demo-vm --project <project> --zone europe-west1-b --tunnel-through-iap  # IAP tunnel, needs roles/iap.tunnelResourceAccessor; OS Login, needs roles/compute.osLogin or roles/compute.osAdminLogin
 ```
 
-Run the printed command. `internalIpCommand` prints the internal address the same way.
+Run the printed command (the part before `#`). There is no external address: the connection goes through
+Identity-Aware Proxy. If `status.internalIP` is empty, the outputs are not wired: check the definition's
+`ApiResolved` and `ApiRefRBACComplete` conditions.
 
 ## 4. Check what exists
 
@@ -71,6 +77,6 @@ gcloud compute networks list --project <project> --filter="name~^demo-vm-"      
 
 ## Limits
 
-- Without `externalIp: true` the machine has no route to the internet (no Cloud NAT).
+- Without `network.cloudNat: true` a machine with no external address has no route to the internet.
 - Running this against a real project has not been done for this chart yet; the static test is all that
   stands behind it. See [docs/certification-test.md](docs/certification-test.md).

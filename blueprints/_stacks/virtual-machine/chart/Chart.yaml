@@ -1,12 +1,12 @@
 apiVersion: v2
 # Krateo "outcome" blueprint: a working Google Compute Engine virtual machine from the install form
 # alone. One Composition renders a network (or reuses yours), a firewall rule, an optional static
-# external address and the VM, as native Config Connector resources wired with Config Connector's own
+# external address, an optional Cloud NAT and the VM, as native Config Connector resources wired with Config Connector's own
 # *Ref fields. Deleting the Composition deletes every cloud resource it created.
 #
 # Composition Kind: GcpVirtualMachineStack (plural gcpvirtualmachinestacks) in composition.krateo.io.
 name: gcp-virtual-machine-stack
-description: A virtual machine on Google Compute Engine, ready to log in to. Creates (or reuses) a VPC network and subnet, a firewall rule limited to the source ranges you choose, an optional static external IP and the instance, through Config Connector. Requires Config Connector configured for the target project and the Compute Engine API enabled.
+description: A virtual machine on Google Compute Engine, ready to log in to. Creates (or reuses) a VPC network and subnet, a firewall rule, a reserved internal address, an optional static external IP, an optional Cloud NAT and the instance. By default the machine has no external address and is reached through Identity-Aware Proxy, through Config Connector. Requires Config Connector configured for the target project and the Compute Engine API enabled.
 type: application
 
 # Drives the Composition CRD version (0.1.0 -> v0-1-0). Stamped by CI.
@@ -33,6 +33,6 @@ annotations:
   # Prerequisites. DECLARATIVE ONLY: no portal or installer component reads these yet
   # (krateo.io/requires-* is read today only by the installer's component-floor check).
   krateo.io/requires-operator: "krateo-gcp-configconnector >= 0.1.6"
-  krateo.io/requires-crd: "compute.cnrm.cloud.google.com/ComputeInstance,compute.cnrm.cloud.google.com/ComputeNetwork,compute.cnrm.cloud.google.com/ComputeSubnetwork,compute.cnrm.cloud.google.com/ComputeFirewall,compute.cnrm.cloud.google.com/ComputeAddress"
+  krateo.io/requires-crd: "compute.cnrm.cloud.google.com/ComputeInstance,compute.cnrm.cloud.google.com/ComputeNetwork,compute.cnrm.cloud.google.com/ComputeSubnetwork,compute.cnrm.cloud.google.com/ComputeFirewall,compute.cnrm.cloud.google.com/ComputeAddress,compute.cnrm.cloud.google.com/ComputeRouter,compute.cnrm.cloud.google.com/ComputeRouterNAT"
   krateo.io/requires-gcp-apis: "compute.googleapis.com"
   krateoSupportedVersion: "2.7.0"

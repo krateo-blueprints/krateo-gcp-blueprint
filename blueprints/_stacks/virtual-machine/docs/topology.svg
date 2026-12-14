@@ -4,7 +4,7 @@
   <rect class="b" x="50" y="60" width="330" height="190" rx="8"/><text x="64" y="84">ComputeSubnetwork  (subnetCidr, private Google access)</text>
   <rect class="b" x="80" y="104" width="270" height="110" rx="8"/><text x="94" y="130">ComputeInstance</text>
   <text x="94" y="152">boot disk from image family</text><text x="94" y="172">OS Login or ssh-keys metadata</text><text x="94" y="192">network tag: NAME-ssh</text>
-  <rect class="b" x="400" y="104" width="125" height="110" rx="8"/><text x="410" y="130">ComputeFirewall</text><text x="410" y="152">tcp:22 from</text><text x="410" y="172">your ranges to</text><text x="410" y="192">tag NAME-ssh</text>
-  <rect class="o" x="570" y="104" width="130" height="110" rx="8"/><text x="580" y="130">ComputeAddress</text><text x="580" y="152">only if</text><text x="580" y="172">externalIp: true</text>
+  <rect class="b" x="400" y="104" width="125" height="110" rx="8"/><text x="410" y="130">ComputeFirewall</text><text x="410" y="152">tcp:22 from IAP</text><text x="410" y="172">and/or ranges to</text><text x="410" y="192">tag NAME-ssh</text>
+  <rect class="o" x="570" y="104" width="130" height="110" rx="8"/><text x="580" y="130">ComputeAddress</text><text x="580" y="152">only in mode</text><text x="580" y="172">externalIp</text>
   <path class="l" d="M400 160H350"/><path class="l" d="M570 160 H350" stroke-dasharray="5 4"/>
 </svg>
