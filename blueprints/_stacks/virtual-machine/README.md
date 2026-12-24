@@ -129,12 +129,10 @@ are used (no `/` or `.`), so the Kubernetes-style `app.kubernetes.io/*` keys are
 
 ## Prerequisites
 
-Declared as `Chart.yaml` annotations (`krateo.io/requires-operator`, `krateo.io/requires-crd` (now incl. router and NAT),
-`krateo.io/requires-gcp-apis`). **Nothing reads them yet**: the portal does not consume them, and the
-installer reads only the `requires-<component>` floors it knows. They document the contract and are the
-input a future prerequisite check would use.
+The chart declares the kinds it needs in `krateo.io/requires-crd`. The portal shows whether they are present, but doesn't stop an install.
+Points 2 and 3 can't be declared, so check them yourself.
 
-1. Config Connector installed (`krateo-gcp-configconnector`) with the kinds above established.
+1. Config Connector installed (`krateo-gcp-configconnector` 0.1.6 or newer) with the kinds above established.
 2. Config Connector authenticated to the target project, with roles that can create instances, networks,
    subnets, firewall rules, addresses and routers (for example `roles/compute.admin`), see
    [`../../../docs/authentication.md`](../../../docs/authentication.md).

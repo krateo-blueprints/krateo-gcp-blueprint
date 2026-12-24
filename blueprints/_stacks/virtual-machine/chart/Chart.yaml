@@ -32,9 +32,8 @@ annotations:
   krateo.io/source-repo: "https://github.com/krateo-blueprints/krateo-gcp-blueprint"
   # The installer's retraction gate attributes a chart to its repository by this annotation only, never by `sources:`.
   org.opencontainers.image.source: "https://github.com/krateo-blueprints/krateo-gcp-blueprint"
-  # Prerequisites. DECLARATIVE ONLY: no portal or installer component reads these yet
-  # (krateo.io/requires-* is read today only by the installer's component-floor check).
-  krateo.io/requires-operator: "krateo-gcp-configconnector >= 0.1.6"
-  krateo.io/requires-crd: "compute.cnrm.cloud.google.com/ComputeInstance,compute.cnrm.cloud.google.com/ComputeNetwork,compute.cnrm.cloud.google.com/ComputeSubnetwork,compute.cnrm.cloud.google.com/ComputeFirewall,compute.cnrm.cloud.google.com/ComputeAddress,compute.cnrm.cloud.google.com/ComputeRouter,compute.cnrm.cloud.google.com/ComputeRouterNAT"
-  krateo.io/requires-gcp-apis: "compute.googleapis.com"
+  # Prerequisites the portal checks (PUBLISHING.md rule 21): CRD names, as `kubectl get crd` writes them.
+  # That the Compute Engine API must be enabled has no such form; the description and the README say it.
+  krateo.io/requires-crd: "computeinstances.compute.cnrm.cloud.google.com, computenetworks.compute.cnrm.cloud.google.com, computesubnetworks.compute.cnrm.cloud.google.com, computefirewalls.compute.cnrm.cloud.google.com, computeaddresses.compute.cnrm.cloud.google.com, computerouters.compute.cnrm.cloud.google.com, computerouternats.compute.cnrm.cloud.google.com"
+  krateo.io/requires-crd-reason: "Config Connector manages the machine and its network. Install krateo-gcp-configconnector 0.1.6 or newer."
   krateoSupportedVersion: "2.7.0"
