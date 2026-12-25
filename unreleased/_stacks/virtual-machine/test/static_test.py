@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Static test of gcp-virtual-machine-stack. Run from the repository root:
 
-    python3 -I blueprints/_stacks/virtual-machine/test/static_test.py
+    python3 -I unreleased/_stacks/virtual-machine/test/static_test.py
 
 What it proves, with `helm` and PyYAML/jsonschema only (no cluster, no cloud):
   1. every chart/ci/*-values.yaml renders, and the Composition schema accepts it;
@@ -23,7 +23,7 @@ import jsonschema
 HERE = os.path.dirname(os.path.abspath(__file__))
 STACK = os.path.dirname(HERE)
 CHART = os.path.join(STACK, "chart")
-BP = os.path.abspath(os.path.join(STACK, "..", "..", "compute"))
+BP = os.path.abspath(os.path.join(STACK, "..", "..", "..", "blueprints", "compute"))
 KINDS = {  # rendered kind -> single-resource blueprint dir
     "ComputeInstance": "instance", "ComputeNetwork": "network", "ComputeSubnetwork": "subnetwork",
     "ComputeFirewall": "firewall", "ComputeAddress": "address", "ComputeRouter": "router",

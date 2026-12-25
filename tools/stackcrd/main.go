@@ -1,7 +1,7 @@
 // stackcrd generates the Composition CRD of every outcome stack the way core-provider does (plumbing
 // crdgen, Managed) and fails on what that generation refuses or silently weakens.
 //
-//	go run . ../../blueprints/_stacks/*
+//	go run . ../../unreleased/_stacks/*
 //
 // For each stack directory it reads chart/Chart.yaml (the name, which gives the Kind) and
 // chart/values.schema.json (the spec), and prints every warning with its Kind. It fails on:

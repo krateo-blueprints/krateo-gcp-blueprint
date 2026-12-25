@@ -47,7 +47,7 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           fail=0; n=0
-          for chart in blueprints/*/*/chart operator/*; do
+          for chart in blueprints/*/*/chart unreleased/*/*/chart operator/*; do
             [ -f "${chart}/Chart.yaml" ] || continue
             n=$((n+1))
             tmp=$(mktemp -d); cp -r "${chart}" "${tmp}/chart"
@@ -62,7 +62,7 @@ jobs:
           [ "${n}" -gt 0 ] || { echo "::error::no charts found to render"; exit 1; }
           [ "${fail}" -eq 0 ]
 
-  # Outcome stacks (blueprints/_stacks/<name>): a multi-resource chart is more than a pass-through of one CRD, so
+  # Outcome stacks (unreleased/_stacks/<name>): a multi-resource chart is more than a pass-through of one CRD, so
   # it carries its own static test (renders every chart/ci values file, validates each rendered Config Connector
   # resource against the single-resource blueprint's schema, checks refs, labels and deletion policy, and checks
   # that bad inputs are refused). A glob that matches no test must not pass.
@@ -77,7 +77,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          tests=(blueprints/_stacks/*/test/static_test.py)
+          tests=(unreleased/_stacks/*/test/static_test.py)
           [ "${#tests[@]}" -gt 0 ] || { echo "::error::no stack tests found"; exit 1; }
           for t in "${tests[@]}"; do
             echo "::group::${t}"
@@ -102,7 +102,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          stacks=(../../blueprints/_stacks/*/)
+          stacks=(../../unreleased/_stacks/*/)
           [ "${#stacks[@]}" -gt 0 ] || { echo "::error::no stacks found"; exit 1; }
           go run . "${stacks[@]}"
 

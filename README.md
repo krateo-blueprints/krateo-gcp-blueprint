@@ -17,9 +17,9 @@ Connector is a dependency, and in Krateo every dependency is a blueprint.
 
 - `blueprints/<service>/<resource>/` — one Config Connector Kind each (**206 charts across 62
   services**). The Composition `spec` mirrors the Config Connector resource `spec`.
-- `blueprints/_stacks/<name>/` — *outcome stacks*: one chart that renders several wired Config Connector
+- `unreleased/_stacks/<name>/` — *outcome stacks*, not published until tested on Google Cloud: one chart that renders several wired Config Connector
   resources into a working result, with its own README, quickstart and static test. First one:
-  [`virtual-machine`](blueprints/_stacks/virtual-machine/README.md) (`gcp-virtual-machine-stack`).
+  [`virtual-machine`](unreleased/_stacks/virtual-machine/README.md) (`gcp-virtual-machine-stack`).
 - `operator/` — Config Connector itself, as two compositions:
   - `krateo-gcp-configconnector-crds` — the `ConfigConnector` and `ConfigConnectorContext` CRDs
   - `krateo-gcp-configconnector` — the operator and the cluster-scoped `ConfigConnector` CR
