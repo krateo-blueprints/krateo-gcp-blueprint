@@ -8,7 +8,7 @@ resources from Kubernetes. The Google Cloud blueprints need it.
 - An identity in Google Cloud: a service account key in a Secret, or Workload Identity
 
 ## Once per cluster
-A second installation is refused, and the message says where the first one is. The same happens if Config Connector was installed by hand or by GKE.
+A second installation is refused, and the message says where to look for the first one. The same happens if Config Connector was installed by hand or by GKE.
 
 ## Delete it
 Delete every Google Cloud resource made with it first. Then delete this blueprint, and `krateo-gcp-configconnector-crds` last.
