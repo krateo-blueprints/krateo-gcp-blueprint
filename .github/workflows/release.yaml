@@ -44,7 +44,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: krateo-platformops/.github/.github/workflows/release-oci.yaml@97f3532705f387c8c7700e5838fb19db0a95ba93 # 3.7.0
+    uses: krateo-platformops/.github/.github/workflows/release-oci.yaml@4b8b94435baffc071bab4578099b6e14605bd46f # 3.20.0
     with:
       chart_version: ${{ github.event_name == 'workflow_dispatch' && inputs.chart_version || github.ref_name }}
       oci_repo: oci://ghcr.io/krateo-blueprints/charts
@@ -59,7 +59,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: krateo-platformops/.github/.github/workflows/release-oci.yaml@97f3532705f387c8c7700e5838fb19db0a95ba93 # 3.7.0
+    uses: krateo-platformops/.github/.github/workflows/release-oci.yaml@4b8b94435baffc071bab4578099b6e14605bd46f # 3.20.0
     with:
       chart_version: ${{ github.event_name == 'workflow_dispatch' && inputs.chart_version || github.ref_name }}
       oci_repo: oci://ghcr.io/krateo-blueprints/charts
