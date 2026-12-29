@@ -16,7 +16,7 @@ appVersion: "v1beta1"
 
 home: https://krateo.io
 # An ABSOLUTE https URL serving the image itself (see the single-resource charts for why).
-icon: "https://raw.githubusercontent.com/krateo-platformops/.github/main/brand/logo.svg"
+icon: "https://raw.githubusercontent.com/krateo-platformops/.github/f3ec1b9a1b91c76c58a4957a17c19a72c1e852f1/brand/logo.svg"
 keywords:
   - gcp
   - google-cloud
