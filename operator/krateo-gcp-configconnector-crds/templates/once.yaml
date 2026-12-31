@@ -9,6 +9,6 @@ no check.
 {{- $name := index $a "meta.helm.sh/release-name" | default "" }}
 {{- $owner := printf "%s/%s" (index $a "meta.helm.sh/release-namespace" | default "") $name }}
 {{- if and $name (ne $owner (printf "%s/%s" .Release.Namespace .Release.Name)) }}
-{{- fail (printf "The Config Connector definitions are already installed in this cluster (namespace/release: %s). One installation is enough for the whole cluster: use that one and delete this one." $owner) }}
+{{- fail "The Config Connector definitions are already installed in this cluster. One installation is enough for the whole cluster: use that one and delete this one. Your platform team can see where it is in the annotations of the definition configconnectors.core.cnrm.cloud.google.com." }}
 {{- end }}
 {{- end }}
